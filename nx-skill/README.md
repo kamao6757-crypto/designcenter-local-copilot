@@ -165,9 +165,33 @@ nx-skill route "根据这张三视图建模一个法兰盘"
 nx-skill plan "build a bracket" --part-name Bracket
 ```
 
+## CNC programming
+
+Use the [CNC guide in Chinese](docs/cam-multi-axis.md) and [working recipes](examples/cam/)
+for turning, 3-axis milling, 3+1 or 3+2 indexing, rotary machining and simultaneous
+five-axis work. Use a Manufacturing part or specify two local solids, an MCS and
+tools to create a setup. The five-axis example uses the installed SIM08 setup.
+
+From the project root in PowerShell, try the local examples in a new workspace.
+The example dimensions and cutting data are for checking the interface only.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+$demo = Join-Path (Get-Location) ('.work\cam-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $demo | Out-Null
+Copy-Item .\examples\cam\* -Destination $demo
+python -m nx_skill --workspace $demo journal run make_parts.py
+python -m nx_skill --workspace $demo cam program turning.json
+python -m nx_skill --workspace $demo cam verify shaft_cam.prt
+```
+
+The original parts stay untouched. Request NC output separately with `cam post`
+using the setup's registered post and explicit units. Machine simulation and
+physical cutting remain separate checks.
+
 ## Tools
 
-24 MCP tools, all returning the same envelope.
+29 MCP tools return the same JSON envelope.
 
 | Group | Tools |
 |---|---|
@@ -175,7 +199,8 @@ nx-skill plan "build a bracket" --part-name Bracket
 | Documentation | `nx_docs_search`, `nx_docs_member`, `nx_docs_type`, `nx_docs_samples` |
 | Planning | `nx_route_intent`, `nx_modeling_plan`, `nx_visual_spec`, `nx_prepare_session` |
 | Batch | `nx_create_part`, `nx_open_part`, `nx_run_journal` |
-| Live | `nx_live_ping`, `nx_live_status`, `nx_live_module_list`, `nx_live_create_modeling_part`, `nx_live_create_block`, `nx_live_run_python_inline`, `nx_live_run_steps`, `nx_live_call` |
+| CAM | `nx_cam_inventory`, `nx_cam_inspect`, `nx_cam_program`, `nx_cam_verify`, `nx_cam_post` |
+| Live | `nx_live_ping`, `nx_live_status`, `nx_live_verify`, `nx_live_module_list`, `nx_live_create_modeling_part`, `nx_live_create_block`, `nx_live_run_python_inline`, `nx_live_run_steps`, `nx_live_call` |
 | **Review** | `nx_review_submit`, `nx_review_status`, `nx_review_clear` |
 
 `nx_status`, the documentation tools and everything under "Planning" work on a
@@ -233,6 +258,7 @@ it was cloned from.
 
 - [SKILL.md](SKILL.md) — the agent-facing skill
 - [docs/official-docs.md](docs/official-docs.md) — Siemens documentation, verified: what is reachable and what is a dead end
+- [docs/cam-multi-axis.md](docs/cam-multi-axis.md) — CNC turning, 3-axis and multi-axis programming, verification and NC export
 - [docs/similar-projects.md](docs/similar-projects.md) — comparable open-source NX projects and what to borrow
 - [docs/review-mode.md](docs/review-mode.md) — human-paced execution: gates, exact undo, screenshots, the plan format
 - [docs/architecture.md](docs/architecture.md) — layers, discovery, the execution paths, the failure model

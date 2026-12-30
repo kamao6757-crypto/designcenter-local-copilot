@@ -15,11 +15,11 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from . import __version__
+from . import __version__, cam
 from .config import Settings
-from .contracts import SkillError, dumps, fail, ok
+from .contracts import SkillError, Workspace, dumps, fail, ok
 from .discovery import find_all
-from .journal import JournalRunner
+from .journal import DEFAULT_JOURNAL_TIMEOUT, JournalRunner
 from .livebridge import LIVE_COMMANDS, LiveBridge
 from .localdocs import ApiDocs
 from .modeling import plan_template, route_intent, visual_spec
@@ -44,7 +44,11 @@ def _emit(payload: dict[str, Any], *, as_json: bool = True, exit_code: int | Non
     reporting problems.
     """
     if as_json:
-        print(dumps(payload))
+        try:
+            print(dumps(payload))
+        except UnicodeEncodeError:
+            # NX diagnostics can contain characters outside the Windows console code page.
+            print(json.dumps(payload, ensure_ascii=True, indent=2))
     else:
         result = payload.get("result", payload)
         print(result if isinstance(result, str) else dumps(result))
@@ -174,6 +178,9 @@ def cmd_route(args: argparse.Namespace) -> int:
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
+    intent = route_intent(args.prompt)
+    if intent.name == "cam":
+        return _emit(ok(cam.plan(intent.machining_modes)))
     return _emit(ok(plan_template(args.prompt, part_name=args.part_name)))
 
 
@@ -200,6 +207,24 @@ def cmd_journal(args: argparse.Namespace) -> int:
         result = runner.open_part(args.path, timeout=args.timeout)
         return _emit(ok(result.to_dict()))
     raise SkillError(f"Unknown journal subcommand: {args.journal_command}", code="INVALID_ARGUMENT")
+
+
+def cmd_cam(args: argparse.Namespace) -> int:
+    settings = _settings(args)
+    install = _require_install(settings, args)
+    if args.cam_command == "inventory":
+        return _emit(ok(cam.inventory(install)))
+    runner = JournalRunner(install, settings)
+    if args.cam_command == "inspect":
+        return _emit(ok(cam.inspect(runner, args.part, faces=args.faces, timeout=args.timeout)))
+    if args.cam_command == "verify":
+        return _emit(ok(cam.verify(runner, args.part, operations=args.operation, gouge_check=args.gouge_check,
+                                   timeout=args.timeout)))
+    if args.cam_command in ("program", "post"):
+        recipe = cam.load_recipe(Workspace(settings.workspace), args.recipe)
+        execute = cam.program if args.cam_command == "program" else cam.post
+        return _emit(ok(execute(runner, recipe, timeout=args.timeout)))
+    raise SkillError(f"Unknown CAM subcommand: {args.cam_command}", code="INVALID_ARGUMENT")
 
 
 def cmd_live(args: argparse.Namespace) -> int:
@@ -333,11 +358,11 @@ def build_parser() -> argparse.ArgumentParser:
     d_stats.add_argument("--limit", type=int, default=20)
     d_stats.set_defaults(func=cmd_docs)
 
-    route = sub.add_parser("route", help="route a request to modelling or CAE")
+    route = sub.add_parser("route", help="route a request to modelling, CAM or CAE")
     route.add_argument("prompt")
     route.set_defaults(func=cmd_route)
 
-    plan = sub.add_parser("plan", help="print the modelling plan schema")
+    plan = sub.add_parser("plan", help="print a modelling plan or a CAM recipe schema")
     plan.add_argument("prompt", nargs="?", default="")
     plan.add_argument("--part-name", default="NX_Model")
     plan.set_defaults(func=cmd_plan)
@@ -362,6 +387,27 @@ def build_parser() -> argparse.ArgumentParser:
     j_open.add_argument("path")
     j_open.add_argument("--timeout", type=int, default=3600)
     j_open.set_defaults(func=cmd_journal)
+
+    cam_commands = sub.add_parser("cam", help="inspect and program NX CAM operations")
+    cam_sub = cam_commands.add_subparsers(dest="cam_command", required=True)
+    cam_sub.add_parser("inventory", help="show installed CAM resources").set_defaults(func=cmd_cam)
+    c_inspect = cam_sub.add_parser("inspect", help="inspect the CAM setup and operations in a part")
+    c_inspect.add_argument("part", help=".prt path relative to the workspace")
+    c_inspect.add_argument("--faces", action="store_true", help="include local solid face identifiers")
+    c_inspect.add_argument("--timeout", type=int, default=DEFAULT_JOURNAL_TIMEOUT)
+    c_inspect.set_defaults(func=cmd_cam)
+    for name, help_text in (("program", "generate toolpaths and save a new CAM part"),
+                            ("post", "export selected paths through a registered NX postprocessor for review")):
+        command = cam_sub.add_parser(name, help=help_text)
+        command.add_argument("recipe", help="JSON recipe path relative to the workspace")
+        command.add_argument("--timeout", type=int, default=DEFAULT_JOURNAL_TIMEOUT)
+        command.set_defaults(func=cmd_cam)
+    c_verify = cam_sub.add_parser("verify", help="measure saved cutting paths and tool-axis motion")
+    c_verify.add_argument("part", help=".prt path relative to the workspace")
+    c_verify.add_argument("--operation", action="append", help="repeat for each operation, defaults to all")
+    c_verify.add_argument("--gouge-check", action="store_true", help="request an NX gouge and holder check")
+    c_verify.add_argument("--timeout", type=int, default=DEFAULT_JOURNAL_TIMEOUT)
+    c_verify.set_defaults(func=cmd_cam)
 
     live = sub.add_parser("live", help="drive the open NX session through the live bridge")
     live_sub = live.add_subparsers(dest="live_command", required=True)

@@ -1,4 +1,4 @@
-"""Modelling semantics: intent routing, plan shape, and image-driven rules.
+"""NX intent routing, modelling plan shape, and image-driven rules.
 
 This module carries the part of the original plugin that is actually *knowledge*
 rather than plumbing: how to route a request to the right NX sub-system, what a
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
+
+from .cam_modes import matching_modes
 
 #: Prompts that imply the model must be derived from a picture or a drawing.
 VISUAL_KEYWORDS: tuple[str, ...] = (
@@ -38,14 +40,34 @@ SIMULATION_KEYWORDS: tuple[str, ...] = (
     "modal", "thermal", "post-processing",
 )
 
-#: Modelling is checked first so an ambiguous prompt like "分析这个零件的强度"
-#: still routes to the CAD side when a geometry verb is present.
+CAM_KEYWORDS: tuple[str, ...] = (
+    "加工编程", "数控编程", "多轴编程", "四轴编程", "五轴编程", "多轴加工", "四轴联动", "五轴联动",
+    "四轴旋转", "3+2 定位", "3+2定位", "刀路", "刀具路径", "旋转铣削",
+    "nx cam", "cam programming", "toolpath", "tool path", "multi-axis machining",
+    "4-axis milling", "5-axis milling", "3+2 machining", "cnc programming", "cnc milling",
+    "铣削", "数控铣编程", "数控铣加工", "数控加工", "多轴联动", "联动加工", "联动编程", "车床加工", "车床编程",
+    "数控后处理", "nc后处理", "nc 后处理", "生成nc", "生成 nc", "g代码", "g-code", "nc programming",
+    "四轴加工", "五轴加工", "4轴加工", "5轴加工", "4轴编程", "5轴编程", "加工中心编程", "铣床编程", "刀具轨迹",
+    "多轴铣", "数控铣床编程", "联动铣", "multi-axis milling", "multi-axis programming",
+)
+
+# Modelling wins ties with CAE. An explicit machining request takes priority.
 _ROUTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("modeling", "Modeling / 建模", MODELING_KEYWORDS),
     ("simulation", "Simulation / 仿真", SIMULATION_KEYWORDS),
+    ("cam", "Manufacturing / 加工编程", CAM_KEYWORDS),
 )
 
 _ROUTE_DETAIL: dict[str, dict[str, Any]] = {
+    "cam": {
+        "nxApplication": "Manufacturing",
+        "primaryModules": ("NXOpen", "NXOpen.CAM"),
+        "optionalModules": (),
+        "guidance": (
+            "Use nx_cam_inspect for setup, groups, tools and active templates. Use nx_cam_program to generate "
+            "a new .prt, nx_cam_verify to inspect cutting motion and nx_cam_post for an explicitly chosen post."
+        ),
+    },
     "modeling": {
         "nxApplication": "UG_APP_MODELING",
         "primaryModules": ("NXOpen", "NXOpen.Features"),
@@ -94,10 +116,12 @@ class Intent:
     guidance: str = ""
     visual: bool = False
     alternatives: tuple[tuple[str, int], ...] = ()
+    machining_modes: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "route": self.name,
+            **({"machiningModes": list(self.machining_modes)} if self.name == "cam" else {}),
             "displayName": self.display_name,
             "score": self.score,
             "matchedKeywords": list(self.matched),
@@ -113,17 +137,21 @@ class Intent:
 def route_intent(prompt: object) -> Intent:
     """Pick the NX sub-system a request belongs to, with an auditable score.
 
-    Scoring counts distinct keyword hits and breaks ties by declaration order, so
-    the result is deterministic and a caller can see *why* a route won instead of
-    trusting an opaque classification.
+    Explicit CAM phrases take priority. Other routes count distinct keyword hits
+    and break ties by declaration order.
     """
     folded = _fold(prompt)
     ranked: list[tuple[int, str, str, list[str]]] = []
+    machining_modes = matching_modes(folded)
     for name, display, keywords in _ROUTES:
         matched = [kw for kw in keywords if kw.casefold() in folded]
+        if name == "cam" and folded.strip() in ("数控铣", "数控铣床", "多轴", "四轴", "五轴", "4轴", "5轴"):
+            matched = [folded.strip()]
+        if name == "cam" and machining_modes and not matched:
+            matched = list(machining_modes.values())
         ranked.append((len(matched), name, display, matched))
 
-    ranked.sort(key=lambda item: item[0], reverse=True)
+    ranked.sort(key=lambda item: (item[1] == "cam" and item[0] > 0, item[0]), reverse=True)
     score, name, display, matched = ranked[0]
     detail = _ROUTE_DETAIL[name]
 
@@ -142,6 +170,7 @@ def route_intent(prompt: object) -> Intent:
         optional_modules=tuple(detail["optionalModules"]),
         guidance=detail["guidance"],
         visual=is_visual_prompt(prompt),
+        machining_modes=tuple(machining_modes),
         alternatives=tuple((other_name, other_score) for other_score, other_name, _, _ in ranked[1:]),
     )
 

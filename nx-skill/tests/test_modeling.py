@@ -16,6 +16,8 @@ from nx_skill.modeling import is_visual_prompt, plan_template, route_intent, vis
         ("Run a linear static stress analysis with a mesh", "simulation"),
         ("对这个零件做有限元仿真，施加边界条件", "simulation"),
         ("solve the modal analysis and post-process", "simulation"),
+        ("给图纸上的零件生成外形曲面的五轴联动刀路", "cam"),
+        ("五轴机床底座建模", "modeling"),
     ],
 )
 def test_routing(prompt, expected):

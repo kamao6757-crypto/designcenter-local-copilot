@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from . import __version__
+from . import __version__, cam, cam_recipe
 from .config import Settings
 from .contracts import (
     InvalidArgument,
@@ -30,7 +30,7 @@ from .contracts import (
     ok,
 )
 from .discovery import NxInstall, discover
-from .journal import JournalRunner
+from .journal import DEFAULT_JOURNAL_TIMEOUT, JournalRunner
 from .livebridge import LIVE_COMMANDS, LiveBridge
 from .localdocs import ApiDocs
 from .modeling import plan_template, route_intent, visual_spec
@@ -41,12 +41,16 @@ SERVER_NAME = "nx-skill"
 
 WORKFLOW_URI = "nx-skill://guide/workflow"
 WORKFLOW_TEXT = (
-    "NX/Designcenter workflow: call nx_status first to discover the installed release and bridge. "
+    "Use nx_status when you need to discover the NX installation, workspace, or live bridge status. "
     "Use nx_live_status to inspect the open Work Part before changing it. "
     "Use nx_docs_search and nx_docs_member for release-specific NXOpen API names and signatures. "
+    "For prepared CAM recipes, generate toolpaths into a new part directly with nx_cam_program. "
+    "Use nx_cam_inspect to discover missing CAM operation or group names and nx_cam_inventory to locate resources. "
+    "Use nx_cam_verify for saved cutting vectors and optional gouge checks. Only export NC for review with "
+    "nx_cam_post when a specific machine post and units are chosen. Machine simulation is separate. "
     "Prepare an ordered plan with named steps. For operations needing human review, submit the plan "
     "through nx_review_submit and wait for the user to execute it in NX. "
-    "After execution, call nx_live_verify with explicit expectations, or inspect the review run log. "
+    "After live or review execution, call nx_live_verify with explicit expectations or inspect the review run log. "
     "Do not claim a model change, save, or CAE solve succeeded from plan submission or script generation alone. "
     "If NX or the bridge is unavailable, report that limit and avoid inventing model state."
 )
@@ -248,7 +252,10 @@ def _h_prepare_session(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
     prompt = args.get("prompt") or ""
     workspace = ctx.workspace
     intent = route_intent(prompt)
-    plan = plan_template(prompt, part_name=str(args.get("part_name") or "NX_Model"))
+    if intent.name == "cam":
+        plan = cam.plan(intent.machining_modes)
+    else:
+        plan = plan_template(prompt, part_name=str(args.get("part_name") or "NX_Model"))
 
     payload: dict[str, Any] = {
         "workspace": str(workspace.root),
@@ -294,6 +301,31 @@ def _h_open_part(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
     target = ctx.workspace.resolve(raw, must_exist=True)
     result = ctx.journal().open_part(target, timeout=int(args.get("timeout") or 3600))
     return ok({"partPath": str(target), **result.to_dict()})
+
+
+def _h_cam_inventory(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
+    return ok(cam.inventory(ctx.install()))
+
+
+def _h_cam_inspect(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
+    timeout = args.get("timeout", DEFAULT_JOURNAL_TIMEOUT)
+    return ok(cam.inspect(ctx.journal(), args.get("part", ""), faces=args.get("faces", False), timeout=timeout))
+
+
+def _h_cam_program(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
+    timeout = args.get("timeout", DEFAULT_JOURNAL_TIMEOUT)
+    recipe = {key: value for key, value in args.items() if key != "timeout"}
+    return ok(cam.program(ctx.journal(), recipe, timeout=timeout))
+
+
+def _h_cam_verify(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
+    return ok(cam.verify(ctx.journal(), args.get("part", ""), operations=args.get("operations"),
+                         gouge_check=args.get("gougeCheck", False), timeout=args.get("timeout", DEFAULT_JOURNAL_TIMEOUT)))
+
+
+def _h_cam_post(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
+    recipe = {key: value for key, value in args.items() if key != "timeout"}
+    return ok(cam.post(ctx.journal(), recipe, timeout=args.get("timeout", DEFAULT_JOURNAL_TIMEOUT)))
 
 
 def _h_live_ping(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
@@ -548,7 +580,7 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "nx_route_intent",
-        "Route a request to the right NX sub-system (modelling vs CAE) and return the NXOpen "
+        "Route a request to modelling, CAM or CAE and return the NXOpen "
         "modules, application and history mode to use, with the matched keywords.",
         _object_schema({"prompt": _STR}, ["prompt"]),
         _h_route_intent,
@@ -590,6 +622,52 @@ TOOLS: tuple[Tool, ...] = (
         "Run a reviewed NXOpen journal file from the workspace in a private batch NX process.",
         _object_schema({"journal_path": _STR, "args": {"type": "array", "items": _STR}, "timeout": _INT}, ["journal_path"]),
         _h_run_journal,
+    ),
+    Tool(
+        "nx_cam_inventory",
+        "List CAM operation templates, machine libraries and related resources in the installed NX release.",
+        _object_schema({}),
+        _h_cam_inventory,
+    ),
+    Tool(
+        "nx_cam_inspect",
+        "Read CAM templates, solid IDs, groups, Program Order, machine and registered posts for a workspace .prt.",
+        _object_schema({"part": _STR, "faces": _BOOL, "timeout": {"type": "integer", "minimum": 1}}, ["part"]),
+        _h_cam_inspect,
+    ),
+    Tool(
+        "nx_cam_program",
+        "Generate turning, three-axis, indexed or simultaneous milling paths into a new workspace .prt. "
+        "Use setup for two local solids. Supply units with setup or parameters. Mode checks cutting vectors.",
+        _object_schema(
+            {
+                "part": _STR,
+                "output": _STR,
+                "units": cam_recipe.UNITS,
+                "setup": cam_recipe.SETUP_SCHEMA,
+                "operations": {"type": "array", "items": cam.CAM_OPERATION_SCHEMA, "minItems": 1},
+                "timeout": {"type": "integer", "minimum": 1},
+            },
+            ["part", "output", "operations"],
+        ),
+        _h_cam_program,
+    ),
+    Tool(
+        "nx_cam_verify",
+        "Reopen a .prt without saving. Check selected paths in Program Order, cutting vectors and optional gouges. "
+        "Omit operations for all. This does not simulate machine kinematics.",
+        _object_schema({"part": _STR, "operations": cam_recipe.NAMES, "gougeCheck": _BOOL,
+                        "timeout": {"type": "integer", "minimum": 1}}, ["part"]),
+        _h_cam_verify,
+    ),
+    Tool(
+        "nx_cam_post",
+        "Export saved toolpaths in NX Program Order to a new NC file for review. Choose an availablePosts name "
+        "from nx_cam_inspect and explicit output units. No machine execution.",
+        _object_schema({"part": _STR, "output": _STR, "operations": cam_recipe.NAMES, "postprocessor": _STR,
+                        "units": cam_recipe.UNITS, "timeout": {"type": "integer", "minimum": 1}},
+                       ["part", "output", "operations", "postprocessor", "units"]),
+        _h_cam_post,
     ),
     Tool(
         "nx_live_ping",
@@ -831,7 +909,7 @@ def handle(request: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
                 "capabilities": {"tools": {"listChanged": False}, "resources": {}, "prompts": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": __version__},
                 "instructions": (
-                    "Drives Siemens NX. Start with nx_status to see what is installed. "
+                    "Drives Siemens NX. Use nx_status when you need to discover the environment. "
                     "Use nx_docs_search for release-exact API answers instead of guessing NXOpen names. "
                     "Call nx_prepare_session once before modelling. "
                     "Live tools act on the open NX window; batch tools do not."

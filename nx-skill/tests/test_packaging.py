@@ -73,7 +73,7 @@ def test_package_imports_without_third_party_dependencies():
         "shutil", "sysconfig", "textwrap", "collections", "functools", "itertools",
         # platform-specific but always stdlib
         "__future__", "ctypes", "winreg", "posixpath", "ntpath",
-        "tempfile", "uuid", "hashlib", "secrets",
+        "tempfile", "uuid", "hashlib", "secrets", "math",
     }
     offenders: list[str] = []
     for path in _python_files():

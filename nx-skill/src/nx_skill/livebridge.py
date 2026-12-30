@@ -104,7 +104,6 @@ class LiveBridge:
 
     # -- transport --------------------------------------------------------
     def _invoke(self, command: str, params: Mapping[str, Any], timeout: int) -> LiveResponse:
-        client = self.require_client()
         if command not in LIVE_COMMANDS:
             raise SkillError(
                 f"Unknown live command {command!r}.",
@@ -112,6 +111,7 @@ class LiveBridge:
                 suggestion=f"Expected one of: {', '.join(sorted(LIVE_COMMANDS))}",
             )
 
+        client = self.require_client()
         encoded = base64.b64encode(
             json.dumps(dict(params), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         ).decode("ascii")

@@ -1,6 +1,6 @@
 ---
 name: nx
-description: Drive Siemens NX / Designcenter through NXOpen to build, inspect and validate parts. Use when the user asks to model a part in NX, build a model from a picture or three-view drawing, run a CAE simulation, look up an NXOpen API, run an NX journal, or check what NX installation is available. Works with any local NX release.
+description: Drive Siemens NX / Designcenter through NXOpen to model parts from requirements, images or drawings, run CAE simulations, program CNC turning, 3-axis, indexed and simultaneous 4/5-axis milling, verify toolpaths and export NC for review, look up NXOpen APIs, run journals or discover local NX installations.
 ---
 
 # Siemens NX
@@ -11,7 +11,7 @@ wrong one is the most common way to waste a user's time.
 
 | Mode | Tools | Touches the user's screen? | Use for |
 |---|---|---|---|
-| **Batch** | `nx_run_journal`, `nx_create_part`, `nx_open_part` | No — a private, headless NX process | File work, exports, generating parts on disk, CI |
+| **Batch** | `nx_run_journal`, `nx_create_part`, `nx_open_part`, `nx_cam_*` | No — a private, headless NX process | File work, CAM toolpaths, exports, generating parts on disk, CI |
 | **Live** | `nx_live_*` | Yes — driven **by the agent** | Fast, reversible, low-risk edits in the session the user has open |
 | **Review** | `nx_review_*` | Yes — driven **by the person**, one step at a time | Anything they must watch, approve or undo; **all CAE solves** |
 
@@ -21,9 +21,10 @@ the user says "in the window I have open", that is not a batch task.
 
 ## 1. Establish the environment before anything else
 
-Call `nx_status` first. It works even on a machine with no NX installed and
-reports exactly what is missing: the discovered installation, its release, the
-workspace, running NX processes and whether the live bridge is answering.
+Use `nx_status` when the installation, workspace, or required live connection
+needs discovery or troubleshooting. It reports the release, workspace, running
+NX processes and live bridge status. For batch CAM, reuse a known installation
+and workspace and proceed to the CAM workflow below.
 
 Do not assume a release. This skill discovers *any* NX or Designcenter
 installation rather than expecting a particular one, because the installed
@@ -64,12 +65,12 @@ fails late inside NX with an unhelpful error.
 
 ## 3. Plan before modelling
 
-Call `nx_prepare_session` once with the user's original wording. It resolves the
-workspace, routes the request, and returns the plan schema.
+For modelling, call `nx_prepare_session` once with the user's original wording.
+It resolves the workspace, routes the request, and returns the plan schema.
 
-`nx_route_intent` decides between modelling (`NXOpen.Features`, application
-`UG_APP_MODELING`) and CAE (`NXOpen.CAE`). Read the returned `matchedKeywords`
-rather than trusting the label — it tells you *why* the route won.
+`nx_route_intent` selects modelling (`NXOpen.Features`, application
+`UG_APP_MODELING`), CAE (`NXOpen.CAE`) or machining (`NXOpen.CAM`). The returned
+`matchedKeywords` identify the terms that triggered the selected route.
 
 For an image, blueprint or three-view request, `nx_visual_spec` returns the
 orthographic rules: first-angle vs third-angle, which view drives the silhouette,
@@ -80,6 +81,68 @@ invented number.
 `nx_modeling_plan` returns the required shape of an ordered plan. Split work into
 stages: reference geometry, base body, primary cuts and additions, patterns,
 finishing, validation.
+
+### CNC turning and milling
+
+Use `nx_cam_inventory` for installed templates, machine libraries and post names.
+Use `nx_cam_inspect` on a workspace `.prt` to read groups, operations in Program
+Order, units, load failures, tool templates and `availablePosts`. Set `faces` to
+true when you need local face IDs. Reuse these results while the part is unchanged.
+
+Send a known recipe directly to `nx_cam_program`. Supply a new output name.
+For a plain part with distinct target and blank solids, provide `setup` with the
+body names or IDs, MCS origin and orthogonal X/Z directions, program, method,
+geometry and tools. A turning setup uses the Z spindle and NX insert templates.
+Milling supports end and ball mills. Specify the actual tool `number` separately
+from its name when known. For a prepared setup omit `setup`, reference
+existing operations by exact name or create operations from active templates.
+Check load errors, machining units and tool/holder suitability first.
+
+| Operation mode | Programming input |
+| --- | --- |
+| `turning` | Turning or centerline operations. Check insert hand, spindle, region, RPM and feed unit. |
+| `3-axis` | Fixed tool direction, planar, contour or hole-making geometry. |
+| `3+1`, `3+2` | Oriented MCS or `parameters.fixedToolAxis` per index. |
+| `4-axis-simultaneous` | Rotary geometry and physical rotation axis. |
+| `5-axis-simultaneous` | Variable-axis strategy with its drive geometry and axis control. |
+
+Use `units` (`mm` or `in`) with setup or parameter overrides. Choose one of
+`feedPerMinute` and `feedPerRevolution`. Set `spindleRpm` only for fixed RPM.
+Keep the source settings when the task provides no replacement. Use the
+operation-specific cutting lengths, event counts and parameter readback.
+
+Honor the requested machining mode. In indexed four-axis (3+1) machining, retract
+to clearance before indexing and hold the rotary angle during cutting. When
+simultaneous machining is allowed, evaluate rotary cutting for continuous
+wraparound surfaces and fixed-angle operations for planes, slots and holes.
+Check that the selected tool directions are reachable with the actual rotary axes.
+
+Rough each machining region first and leave the planned finish allowance.
+Use rest roughing or semi-finishing where needed, then finish to the target
+geometry. List these operations in cutting order in the recipe.
+
+For a new clamping, set the prior setup's final 3D in-process workpiece (IPW)
+as the next setup's blank and align it using the same part datum in the new
+pose. For routine generation, use the `nx_cam_program` result for the saved path,
+operation status and cutting lengths. When delivery requires a saved-part check,
+combine Program Order, fixed rotary angles and any final stock comparison in
+one NX session. For gouge and remaining-stock acceptance, compare the final IPW
+with the target surfaces against the machining tolerance and report the scope
+and resolution. Use the matching posted NC and machine model when validating
+machine motion and collisions.
+
+Use `nx_cam_verify` to reopen selected saved operations and optionally request
+`gougeCheck`. Report `allPathsReady` and any gouge findings separately.
+A five-component path label alone cannot establish simultaneous motion. Inspect
+`cuttingMotion` for axis changes between adjacent translating cuts. Motion at
+the controller still depends on kinematics, the post and machine simulation.
+
+For requested NC export, use `nx_cam_post` with the chosen `postprocessor` from
+`availablePosts`, explicit output `units` and operation names in Program Order.
+Keep NC for review. These commands never start a machine.
+
+See the [CNC guide](docs/cam-multi-axis.md) and the [recipes](examples/cam/)
+for setup, inspection, parameter limits, indexing, IPW and verification examples.
 
 ## 4. Choose review mode when a person must be in the loop
 
