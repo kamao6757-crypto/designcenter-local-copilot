@@ -1,5 +1,8 @@
 # Designcenter 2606 本地 Copilot 工作台与原版页面
 
+> **NX Skill 1.1.0 已支持数控编程**。通过命令行和 MCP 编制车削、三轴、3+1、3+2、四轴和五轴联动刀路，重开检查并单独导出待审 NC。
+> [下载安装包](https://github.com/kamao6757-crypto/designcenter-local-copilot/releases/tag/nx-skill-cnc-v1.1.0) · [更新和安装说明](nx-skill/docs/release-1.1.0.md) · [中文配方指南](nx-skill/docs/cam-multi-axis.md)
+
 这是一个社区项目，用本地 Node.js 宿主连接自选模型与 `nx-skill`，为 Siemens Designcenter / NX 提供聊天、建模计划、人工复核和执行入口。仓库只包含项目自写代码；使用者须在自己的已授权安装中运行 NX，并自行配置模型服务。项目与 Siemens 无隶属关系。
 
 > **本地工作台（新首页）**：启动 `plchat-local/start.cmd` 或在该目录运行 `node server.js 8765`，打开 `http://127.0.0.1:8765/`。新页面把模型配置、聊天、建模计划、复核状态和执行日志放在同一页，使用现有本地 API，不依赖重建官方前端。原版页面保留在 `/legacy.html`，需要先运行 `fetch-frontend.sh` 重建本机已授权的前端资源才能使用。
@@ -26,7 +29,7 @@ Windows 快速启动：安装 Node.js 和 Python，双击 `plchat-local/start.cm
 | | |
 |---|---|
 | `plchat-local/` | 本地宿主:页面桥 + 多供应商后端 + 计划生成 / 静态门禁 / 执行编排 |
-| `nx-skill/` | **子项目**:NXOpen 技能包 —— Python 包 + CLI + MCP server(24 个工具)/ 批处理 journal / 人工节拍 review,外加 NX 侧菜单与 .NET 实时桥 |
+| `nx-skill/` | **子项目**:NXOpen 技能包 —— Python 包 + CLI + MCP server(29 个工具，其中 5 个用于 CAM)/ 批处理 journal / 人工节拍 review,外加 NX 侧菜单与 .NET 实时桥 |
 | `README.md` | 从页面启动到 live 模式排障的使用与开发记录 |
 | `FUSION-nx-skill.md` | 两者融合的设计(脸 / 脑 / 手分层, P0–P3 实施分级) |
 
@@ -293,7 +296,7 @@ bash fetch-frontend.sh --skip-cdn # 只从本机安装取页面脚本, 完全不
 
 | 维度 | 官方内置工具通道 | 直接调 nx-skill |
 |---|---|---|
-| 工具数 | 3 个(`nx-edit-expression` / `nx-expression-query-tool` / `nx-clearance-tool`)+ 1 个 NXOpen 代码工具 | **聊天后端 12 个已接 + MCP 共 24 个可用** |
+| 工具数 | 3 个(`nx-edit-expression` / `nx-expression-query-tool` / `nx-clearance-tool`)+ 1 个 NXOpen 代码工具 | **网页聊天后端 12 个工具，独立 NX Skill MCP 提供 29 个工具** |
 | 可扩展 | 否,DLL 里写死 | 开源,随时加 |
 | 协议 | 闭源 WebSocket `agent/socket`;`{requestId,toolId,toolParameters}` → `{result,requestId}`;还需 agentMetadata(`agentId/activeTools/context/dev`) | 开放:CLI / MCP stdio,契约有测试 |
 | 鉴权 | 需要 ACC 会话 + auth token(前端原话 `Authentication token is required to send chat to agent service`) | 无 |

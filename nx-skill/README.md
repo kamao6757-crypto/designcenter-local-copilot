@@ -1,5 +1,7 @@
 # nx-skill
 
+[Download 1.1.0](https://github.com/kamao6757-crypto/designcenter-local-copilot/releases/tag/nx-skill-cnc-v1.1.0) · [中文更新与安装说明](docs/release-1.1.0.md) · [数控编程指南](docs/cam-multi-axis.md)
+
 A portable, agent-agnostic skill for driving **Siemens NX / Designcenter** through
 NXOpen.
 
@@ -125,7 +127,7 @@ compiled against the NXOpen assemblies of the release you actually have.
 
 ### MCP
 
-`.mcp.json` is ready to use:
+The plugin uses `.mcp.json` with the plugin root as its working directory. For a standalone wheel installation, point your client to the Python interpreter in the environment where you installed the wheel.
 
 ```json
 {
@@ -142,7 +144,7 @@ plugins), and replies in whichever framing the client used.
 ### Skill
 
 [SKILL.md](SKILL.md) is host-agnostic and mirrored at
-[skills/nx/SKILL.md](skills/nx/SKILL.md) for hosts that expect a skill directory.
+[skills/nx/SKILL.md](skills/nx/SKILL.md) for hosts that expect a skill directory. Run `python scripts/sync_skill.py` after editing the root skill to regenerate its relative links.
 It is not a tool list — it is the discipline: check the environment first, look
 API names up rather than guessing, plan before modelling, keep the Part Navigator
 readable, and never claim a verification you did not perform.
@@ -242,7 +244,7 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
-188 tests, no NX required. A synthetic installation fixture exercises discovery,
+The automated tests run without NX. A synthetic installation fixture exercises discovery,
 documentation parsing and validation on any machine; the suite also asserts
 packaging invariants — no non-stdlib imports, no hardcoded paths in code (checked
 via the AST so documentation examples are not false positives), no release-bound

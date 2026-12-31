@@ -126,11 +126,24 @@ def test_pyproject_declares_no_runtime_dependencies():
     assert data["project"]["name"] == "nx-skill"
 
 
-def test_skill_file_is_identical_in_both_locations():
+def test_skill_mirrors_match_except_relative_links():
     """Hosts read the skill from different places; drift would be silent."""
     top = (PACKAGE_ROOT / "SKILL.md").read_text(encoding="utf-8")
     nested = (PACKAGE_ROOT / "skills" / "nx" / "SKILL.md").read_text(encoding="utf-8")
-    assert top == nested, "SKILL.md and skills/nx/SKILL.md have drifted; re-sync them"
+    assert top == nested.replace("](../../", "]("), "Run scripts/sync_skill.py to refresh the plugin skill."
+    for name in re.findall(r"\]\(([^)]+)\)", nested):
+        if "://" not in name:
+            assert (PACKAGE_ROOT / "skills/nx" / name).exists(), name
+
+
+def test_distribution_versions_agree():
+    from nx_skill import __version__
+    manifest = json.loads((PACKAGE_ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    project = (PACKAGE_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    skill = (PACKAGE_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    assert manifest["version"] == __version__
+    assert f'version = "{__version__}"' in project.splitlines()
+    assert f'  version: "{__version__}"' in skill.splitlines()
 
 
 def test_skill_frontmatter_is_present_and_parsable():
@@ -145,6 +158,7 @@ def test_mcp_manifest_uses_a_relative_launcher():
     manifest = json.loads((PACKAGE_ROOT / ".mcp.json").read_text(encoding="utf-8"))
     server = manifest["mcpServers"]["nx"]
     assert server["command"] == "python"
+    assert server["cwd"] == "." and server["env"]["PYTHONPATH"] == "src"
     joined = " ".join(server["args"])
     assert not _HARDCODED_PATH.search(joined), "the MCP manifest must not hardcode a path"
     assert "nx_skill" in joined

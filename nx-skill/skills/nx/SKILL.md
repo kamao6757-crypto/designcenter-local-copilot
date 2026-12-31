@@ -1,5 +1,7 @@
 ---
 name: nx
+metadata:
+  version: "1.1.0"
 description: Drive Siemens NX / Designcenter through NXOpen to model parts from requirements, images or drawings, run CAE simulations, program CNC turning, 3-axis, indexed and simultaneous 4/5-axis milling, verify toolpaths and export NC for review, look up NXOpen APIs, run journals or discover local NX installations.
 ---
 
@@ -56,8 +58,8 @@ documentation, and one that changes the code you write.
 The historical public reference host
 `docs.plm.automation.siemens.com/data_services/resources/nx/<release>/...` still
 appears in search results but every path now redirects to an authenticated
-customer centre. See [official-docs.md](docs/official-docs.md) for what is
-genuinely reachable, and [similar-projects.md](docs/similar-projects.md) for other
+customer centre. See [official-docs.md](../../docs/official-docs.md) for what is
+genuinely reachable, and [similar-projects.md](../../docs/similar-projects.md) for other
 open-source NX projects worth borrowing from.
 
 **Never guess an NXOpen class, method or argument name.** Look it up. A wrong name
@@ -131,6 +133,10 @@ with the target surfaces against the machining tolerance and report the scope
 and resolution. Use the matching posted NC and machine model when validating
 machine motion and collisions.
 
+For four-axis simultaneous milling, compare `inferredRotaryDirection` with
+the setup axis. When editing feeds, check that the saved direction remains
+consistent. Do not infer a physical axis count from the number of stored vectors.
+
 Use `nx_cam_verify` to reopen selected saved operations and optionally request
 `gougeCheck`. Report `allPathsReady` and any gouge findings separately.
 A five-component path label alone cannot establish simultaneous motion. Inspect
@@ -141,7 +147,7 @@ For requested NC export, use `nx_cam_post` with the chosen `postprocessor` from
 `availablePosts`, explicit output `units` and operation names in Program Order.
 Keep NC for review. These commands never start a machine.
 
-See the [CNC guide](docs/cam-multi-axis.md) and the [recipes](examples/cam/)
+See the [CNC guide](../../docs/cam-multi-axis.md) and the [recipes](../../examples/cam/)
 for setup, inspection, parameter limits, indexing, IPW and verification examples.
 
 ## 4. Choose review mode when a person must be in the loop
@@ -195,7 +201,7 @@ now, and whether the plan is finished. You may also see `undone` — the user
 rolled a step back, which means they disagreed with it. Treat that as a signal to
 change the approach, not to re-submit the same step.
 
-Full details: [review-mode.md](docs/review-mode.md).
+Full details: [review-mode.md](../../docs/review-mode.md).
 
 ## 5. Build so the Part Navigator reads like a human made it
 
@@ -273,12 +279,12 @@ Other things worth knowing:
 
 ## Reference
 
-- [docs/review-mode.md](docs/review-mode.md) — human-paced execution in detail
-- [docs/official-docs.md](docs/official-docs.md) — Siemens documentation: what is
+- [docs/review-mode.md](../../docs/review-mode.md) — human-paced execution in detail
+- [docs/official-docs.md](../../docs/official-docs.md) — Siemens documentation: what is
   reachable, what is a dead end, and how to search it
-- [docs/similar-projects.md](docs/similar-projects.md) — comparable open-source
+- [docs/similar-projects.md](../../docs/similar-projects.md) — comparable open-source
   NX projects and what to borrow
-- [docs/architecture.md](docs/architecture.md) — how discovery, batch, live and
+- [docs/architecture.md](../../docs/architecture.md) — how discovery, batch, live and
   review execution fit together
-- [docs/troubleshooting.md](docs/troubleshooting.md) — symptom-driven fixes
+- [docs/troubleshooting.md](../../docs/troubleshooting.md) — symptom-driven fixes
 - `nx-skill doctor` — one command that reports the whole environment

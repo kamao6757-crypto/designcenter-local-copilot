@@ -87,7 +87,12 @@ def test_initialize_announces_capabilities(ctx):
     assert "tools" in response["result"]["capabilities"]
     assert "resources" in response["result"]["capabilities"]
     assert "prompts" in response["result"]["capabilities"]
-    assert response["result"]["instructions"]
+    assert response["result"]["serverInfo"]["version"] == srv.__version__
+    cam_names = {tool.name for tool in srv.TOOLS if tool.name.startswith("nx_cam_")}
+    assert len(cam_names) == 5
+    for name in cam_names:
+        assert name in response["result"]["instructions"]
+        assert name in srv.WORKFLOW_TEXT
 
 
 def test_workflow_resource_and_prompt_are_discoverable(ctx):

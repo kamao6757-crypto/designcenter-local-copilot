@@ -1,6 +1,6 @@
 {
   "name": "nx",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Siemens NX CAD, CAM and CAE skill for modelling, CNC turning, indexed and simultaneous milling, toolpath verification and NC export. It discovers any local NX installation, answers NXOpen API questions from the documentation shipped inside the install, and drives NX through batch journals or a live in-session bridge.",
   "author": { "name": "nx-skill contributors" },
   "license": "MIT",
@@ -16,7 +16,7 @@
   "interface": {
     "displayName": "NX",
     "shortDescription": "Build NX models, program CNC toolpaths and verify machining operations.",
-    "longDescription": "Works with any locally installed NX or Designcenter release. Finds the installation without hardcoded paths, reads the release-exact NXOpen reference that ships inside it, and drives NX either through batch journals or a live bridge hosted in the open session.",
+    "longDescription": "Works with any locally installed NX or Designcenter release. Discovers the installed NXOpen documentation. Includes five CAM tools for inspecting setups, programming turning and milling paths, verifying saved operations and exporting NC for review.",
     "developerName": "nx-skill contributors",
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],

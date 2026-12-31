@@ -1,5 +1,7 @@
 ---
 name: nx
+metadata:
+  version: "1.1.0"
 description: Drive Siemens NX / Designcenter through NXOpen to model parts from requirements, images or drawings, run CAE simulations, program CNC turning, 3-axis, indexed and simultaneous 4/5-axis milling, verify toolpaths and export NC for review, look up NXOpen APIs, run journals or discover local NX installations.
 ---
 
@@ -130,6 +132,10 @@ one NX session. For gouge and remaining-stock acceptance, compare the final IPW
 with the target surfaces against the machining tolerance and report the scope
 and resolution. Use the matching posted NC and machine model when validating
 machine motion and collisions.
+
+For four-axis simultaneous milling, compare `inferredRotaryDirection` with
+the setup axis. When editing feeds, check that the saved direction remains
+consistent. Do not infer a physical axis count from the number of stored vectors.
 
 Use `nx_cam_verify` to reopen selected saved operations and optionally request
 `gougeCheck`. Report `allPathsReady` and any gouge findings separately.

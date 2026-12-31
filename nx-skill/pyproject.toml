@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nx-skill"
-version = "1.0.0"
-description = "Portable skill and MCP server for driving Siemens NX through NXOpen, with release-agnostic discovery and offline API documentation."
+version = "1.1.0"
+description = "Siemens NX skill, CLI and MCP server for CAD, CAM, CNC turning, multi-axis milling and CAE through NXOpen."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "nx-skill contributors" }]
 keywords = [
-    "siemens-nx", "nxopen", "cad", "cae", "automation", "journal",
+    "siemens-nx", "nxopen", "cad", "cam", "cnc", "cae", "automation", "journal",
     "mcp", "agent-skill", "designcenter",
 ]
 classifiers = [

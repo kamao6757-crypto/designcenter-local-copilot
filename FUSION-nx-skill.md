@@ -7,7 +7,7 @@
 ## 0. 一句话
 
 `plchat-local` 提供**脸**(Designcenter 内置 Copilot 页面)和**脑**(任意大模型);
-`nx-skill` 提供**手**(24 个 MCP 工具 / 批处理 journal / 人工节拍 review)。
+`nx-skill` 提供**手**(29 个 MCP 工具 / 批处理 journal / 人工节拍 review)。
 拼起来 = 把原版"云脑 + 本地手"架构整个换成自己的,而且手比原版更强
 (原版本地只有 3 个工具:`nx-edit-expression` / `nx-expression-query-tool` / `nx-clearance-tool`)。
 
@@ -16,7 +16,7 @@
 | | plchat-local(本仓库) | nx-skill |
 |---|---|---|
 | 形态 | 官方 PLChat.html + 本地 Node 宿主 | Python skill + MCP server + CLI + NX 菜单 |
-| 已完成 | 页面完全渲染、问答链路跑通、mock + OpenAI 兼容双通路验证 | 44 文件 / 188 测试全绿 / 零运行时依赖;菜单已写好 |
+| 已完成 | 页面完全渲染、问答链路跑通、mock + OpenAI 兼容双通路验证 | 含 CAD、CAM、CAE 工作流及离线测试，Python 包无第三方运行时依赖 |
 | 缺口 | **手是空的**:只回文本,不碰 NX | **脸是 CLI/MCP**:工程师用不友好;**菜单出不来**(U13 未解决) |
 | 证据 | `README.md`、`tools/verify-final.png` | `_dcmcp-analysis/session-9d75ad0e-*.md` A64/A118 |
 
@@ -47,7 +47,7 @@ plchat-local/server.js   /api/ask
    ↓ function calling
 你的模型(Ollama / DeepSeek / 任意 OpenAI 兼容)
    ↓ 工具调用
-nx-skill(24 个 MCP 工具,或直接调 CLI)
+nx-skill(29 个 MCP 工具,或直接调 CLI)
    ├─ 只读/规划 → batch / 离线文档(随便调,零风险)
    └─ 改模型   → review plan.json → 人在 NX 里点(可控、可退、留痕)
 ```

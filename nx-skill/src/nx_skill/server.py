@@ -912,7 +912,10 @@ def handle(request: Mapping[str, Any], ctx: Context) -> dict[str, Any] | None:
                     "Drives Siemens NX. Use nx_status when you need to discover the environment. "
                     "Use nx_docs_search for release-exact API answers instead of guessing NXOpen names. "
                     "Call nx_prepare_session once before modelling. "
-                    "Live tools act on the open NX window; batch tools do not."
+                    "For CNC work, use nx_cam_inventory for local resources and nx_cam_inspect for existing setups. "
+                    "Use nx_cam_program for turning, fixed-axis, indexed or simultaneous milling. "
+                    "Check saved cutting motion with nx_cam_verify. Use nx_cam_post for explicitly selected NC export. "
+                    "Live tools act on the open NX window. Batch CAM writes workspace files for review."
                 ),
             },
         )
