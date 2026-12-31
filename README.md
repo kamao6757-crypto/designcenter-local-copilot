@@ -1,7 +1,7 @@
 # Designcenter 2606 本地 Copilot 工作台与原版页面
 
-> **NX Skill 1.1.0 已支持数控编程**。通过命令行和 MCP 编制车削、三轴、3+1、3+2、四轴和五轴联动刀路，重开检查并单独导出待审 NC。
-> [下载安装包](https://github.com/kamao6757-crypto/designcenter-local-copilot/releases/tag/nx-skill-cnc-v1.1.0) · [更新和安装说明](nx-skill/docs/release-1.1.0.md) · [中文配方指南](nx-skill/docs/cam-multi-axis.md)
+> **NX Skill 1.1.1 已支持数控编程**。通过命令行和 MCP 编制车削、三轴、3+1、3+2、四轴和五轴联动刀路，重开检查并单独导出待审 NC。
+> [下载安装包](https://github.com/kamao6757-crypto/designcenter-local-copilot/releases/tag/nx-skill-cnc-v1.1.1) · [更新和安装说明](nx-skill/docs/release-1.1.1.md) · [中文配方指南](nx-skill/docs/cam-multi-axis.md)
 
 这是一个社区项目，用本地 Node.js 宿主连接自选模型与 `nx-skill`，为 Siemens Designcenter / NX 提供聊天、建模计划、人工复核和执行入口。仓库只包含项目自写代码；使用者须在自己的已授权安装中运行 NX，并自行配置模型服务。项目与 Siemens 无隶属关系。
 
